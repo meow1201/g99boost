@@ -59,6 +59,76 @@ jobs:
           (res / "drawable/img_launcher.png").unlink()
           (res / "drawable/img_launcher.xml").write_text(vector("#1FA971"))
           sub("src/main/res/values/ic_launcher_background.xml", "#FFE08F", "#14213D")
+          # Giao dien kinh va bo cuc moi
+          sub(java + "setting/LauncherSettings.kt", '"launcherActionMenuSide", ActionMenuSide.END', '"launcherActionMenuSide", ActionMenuSide.START')
+
+          card = java + "ui/components/BackgroundCard.kt"
+          p = root / card
+          s = p.read_text(encoding="utf-8")
+          old = "border: BorderStroke? = null,"
+          assert s.count(old) == 2
+          s = s.replace(old, "border: BorderStroke? = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),")
+          p.write_text(s, encoding="utf-8")
+
+          pal = java + "ui/theme/Palette.kt"
+          sub(pal, "color = MaterialTheme.colorScheme.surfaceBright,\n    enabled = influencedByBackground\n)",
+              "color = MaterialTheme.colorScheme.surfaceBright,\n    enabled = influencedByBackground\n).let { it.copy(alpha = it.alpha * 0.55f) }")
+
+          sub(main, """        Column(
+                      modifier = Modifier
+                          .fillMaxSize()
+                  ) {
+                      TopBar(""", """        Column(
+                      modifier = Modifier
+                          .fillMaxSize()
+                          .background(
+                              androidx.compose.ui.graphics.Brush.linearGradient(
+                                  listOf(
+                                      Color(0xFF3A7BFF).copy(alpha = 0.30f),
+                                      Color(0xFF8B5CF6).copy(alpha = 0.18f),
+                                      Color(0xFF1FD1A5).copy(alpha = 0.28f)
+                                  )
+                              )
+                          )
+                  ) {
+                      TopBar(""")
+          sub(main, """                    .fillMaxWidth()
+                              .height(40.dp),
+                          mainScreenKey""", """                    .fillMaxWidth()
+                              .padding(horizontal = 8.dp, vertical = 4.dp)
+                              .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                              .background(Color.White.copy(alpha = 0.10f))
+                              .height(40.dp),
+                          mainScreenKey""")
+          p = root / main
+          s = p.read_text(encoding="utf-8")
+          if "import androidx.compose.foundation.background\n" not in s:
+              s = s.replace("import androidx.compose.foundation.layout.padding\n", "import androidx.compose.foundation.background\nimport androidx.compose.foundation.layout.padding\n")
+              p.write_text(s, encoding="utf-8")
+
+          # The tai khoan len dau bang choi
+          home = java + "ui/screens/content/LauncherScreen.kt"
+          p = root / home
+          s = p.read_text(encoding="utf-8")
+          a = s.index("        val (versionLayout, petModel) = createRefs()")
+          s = s[:a] + s[a:].replace("val (versionLayout, petModel) = createRefs()", "val (versionLayout, petModel, accountCard) = createRefs()", 1)
+          s = s.replace("""                    top.linkTo(parent.top)
+                              bottom.linkTo(anchor = versionLayout.top)""", """                    top.linkTo(accountCard.bottom)
+                              bottom.linkTo(anchor = versionLayout.top)""", 1)
+          a = s.index("            val accShape = rememberSettingsCardShape(CardPosition.Top)")
+          b = s.index("            val isRefreshing by VersionsManager.isRefreshing", a)
+          block = s[a:b]
+          s = s[:a] + "            val bottomShape = MaterialTheme.shapes.extraLarge\n\n" + s[b:]
+          block = block.replace("            val bottomShape = rememberSettingsCardShape(CardPosition.Bottom)\n", "")
+          block = block.replace("rememberSettingsCardShape(CardPosition.Top)", "MaterialTheme.shapes.extraLarge")
+          block = block.replace("""                    .fillMaxWidth()
+                              .guideNode(""", """                    .fillMaxWidth()
+                              .constrainAs(accountCard) { top.linkTo(parent.top) }
+                              .guideNode(""", 1)
+          marker = "        Column(\n            modifier = Modifier\n                .fillMaxWidth()\n                .constrainAs(versionLayout)"
+          assert s.count(marker) == 1
+          s = s.replace(marker, block + marker)
+          p.write_text(s, encoding="utf-8")
           print("Da sua xong")
           PY
       - name: Build APK
