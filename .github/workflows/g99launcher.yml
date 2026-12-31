@@ -130,6 +130,55 @@ jobs:
           s = s.replace(marker, block + marker)
           p.write_text(s, encoding="utf-8")
           sub("build.gradle.kts", 'signingConfig = signingConfigs.getByName("releaseBuild")', 'signingConfig = signingConfigs.getByName("debugBuild")')
+          # Kinh long: vien phan quang, vet sang, nhun khi cham
+          p = root / card
+          s = p.read_text(encoding="utf-8")
+          old = "BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),"
+          assert s.count(old) == 2
+          s = s.replace(old, """BorderStroke(
+                  1.2.dp,
+                  androidx.compose.ui.graphics.Brush.linearGradient(
+                      listOf(Color.White.copy(alpha = 0.65f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.35f))
+                  )
+              ),""")
+          old = "modifier = Modifier.backgroundGlass(blur, colors.containerColor, influencedByBackground),"
+          assert s.count(old) == 2
+          s = s.replace(old, "modifier = Modifier.backgroundGlass(blur, colors.containerColor, influencedByBackground).liquidSheen(),")
+          a = s.rindex("    Card(\n        modifier = modifier,")
+          s = s[:a] + """    val interaction = androidx.compose.runtime.remember {
+                  androidx.compose.foundation.interaction.MutableInteractionSource()
+              }
+              val pressed = interaction.collectIsPressedAsState().value
+              val scale = androidx.compose.animation.core.animateFloatAsState(
+                  targetValue = if (pressed) 0.95f else 1f,
+                  animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f),
+                  label = "liquidPress"
+              )
+          """ + s[a:].replace("        modifier = modifier,", """        modifier = modifier.graphicsLayer {
+                      scaleX = scale.value
+                      scaleY = scale.value
+                  },
+                  interactionSource = interaction,""", 1)
+          s = s.replace("import androidx.compose.foundation.BorderStroke\n", """import androidx.compose.foundation.BorderStroke
+          import androidx.compose.foundation.interaction.collectIsPressedAsState
+          import androidx.compose.runtime.getValue
+          import androidx.compose.ui.draw.drawWithContent
+          import androidx.compose.ui.graphics.graphicsLayer
+          """)
+          s += """
+          private fun Modifier.liquidSheen(): Modifier = drawWithContent {
+              drawRect(
+                  androidx.compose.ui.graphics.Brush.verticalGradient(
+                      0f to Color.White.copy(alpha = 0.16f),
+                      0.45f to Color.White.copy(alpha = 0.02f),
+                      1f to Color.White.copy(alpha = 0.08f)
+                  )
+              )
+              drawContent()
+          }
+          """
+          p.write_text(s, encoding="utf-8")
+          sub(java + "setting/LauncherSettings.kt", 'intSetting("backgroundBlur", 0,', 'intSetting("backgroundBlur", 16,')
           print("Da sua xong")
           PY
       - name: Build APK
