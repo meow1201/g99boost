@@ -129,13 +129,14 @@ jobs:
           assert s.count(marker) == 1
           s = s.replace(marker, block + marker)
           p.write_text(s, encoding="utf-8")
+          sub("build.gradle.kts", 'signingConfig = signingConfigs.getByName("releaseBuild")', 'signingConfig = signingConfigs.getByName("debugBuild")')
           print("Da sua xong")
           PY
       - name: Build APK
         run: |
           chmod +x gradlew
-          ./gradlew ZalithLauncher:assembleDebug -Darch=arm64
+          ./gradlew ZalithLauncher:assembleRelease -Darch=arm64
       - uses: actions/upload-artifact@v7
         with:
           name: G99-Launcher-arm64
-          path: ZalithLauncher/build/outputs/apk/debug/*.apk
+          path: ZalithLauncher/build/outputs/apk/release/*.apk
