@@ -1,0 +1,71 @@
+name: Build G99 Launcher
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: ZalithLauncher/ZalithLauncher2
+          ref: 5c028b371dcdb6d085dc20c5b94c260afbc650be
+          submodules: recursive
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Setup NDK
+        run: |
+          ndk=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          if [ -z "$ndk" ] || [ ! -f "$ndk/source.properties" ]; then
+            sdkmanager --install "ndk;27.0.12077973"
+            ndk=$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)
+          fi
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - name: Doi thanh G99 Launcher
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          root = pathlib.Path("ZalithLauncher")
+          def sub(path, old, new):
+              p = root / path
+              s = p.read_text(encoding="utf-8")
+              assert s.count(old) == 1, f"khong khop: {path}: {old}"
+              p.write_text(s.replace(old, new), encoding="utf-8")
+
+          sub("gradle.properties", "launcher_name=ZalithLauncher", "launcher_name=G99Launcher")
+          sub("gradle.properties", "launcher_app_name=Zalith Launcher", "launcher_app_name=G99 Launcher")
+          sub("gradle.properties", "launcher_short_name=ZL2", "launcher_short_name=G99L")
+          sub("gradle.properties", "url_home=https://github.com/ZalithLauncher/ZalithLauncher2", "url_home=https://github.com/thiennhan1201/g99boost")
+          sub("build.gradle.kts", "applicationId = zalithPackageName", 'applicationId = "io.github.thiennhan1201.g99launcher"')
+
+          java = "src/main/java/com/movtery/zalithlauncher/"
+          sub(java + "setting/RendererSettings.kt", 'intSetting("resolutionRatio", 100,', 'intSetting("resolutionRatio", 70,')
+          main = java + "ui/screens/main/MainScreen.kt"
+          sub(main, "if (festivals.isEmpty()) {", "if (true) {")
+          sub(main, "text = BuildKeys.LAUNCHER_IDENTIFIER,", 'text = "G99 Launcher (bản sửa không chính thức)",')
+
+          res = root / "src/main/res"
+          def vector(color):
+              return f"""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="{color}" android:pathData="M60,24L36,60H52L46,84L72,46H56Z"/>
+          </vector>
+          """
+          (res / "drawable/ic_launcher_foreground.xml").write_text(vector("#7CFFB2"))
+          (res / "drawable/ic_launcher_monochrome.xml").write_text(vector("#FFFFFF"))
+          (res / "drawable/img_launcher.png").unlink()
+          (res / "drawable/img_launcher.xml").write_text(vector("#1FA971"))
+          sub("src/main/res/values/ic_launcher_background.xml", "#FFE08F", "#14213D")
+          print("Da sua xong")
+          PY
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew ZalithLauncher:assembleDebug -Darch=arm64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: G99-Launcher-arm64
+          path: ZalithLauncher/build/outputs/apk/debug/*.apk
